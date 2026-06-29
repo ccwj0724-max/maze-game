@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>꼬마 탐험가 미로찾기</title>
+  <style>
+    :root {
+      --bg1: #fff8d8;
+      --bg2: #dff6ff;
+      --panel: rgba(255, 255, 255, 0.9);
+      --ink: #24324a;
+      --accent: #ff7a59;
+      --accent2: #4bb9a9;
+      --wall: #42526e;
+      --path: #ffffff;
+      --hint: rgba(255, 214, 64, 0.5);
+      --shadow: 0 12px 30px rgba(43, 58, 86, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: "Arial Rounded MT Bold", "Noto Sans KR", system-ui, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(255,255,255,.8) 0 7%, transparent 8%),
+        radial-gradient(circle at 85% 18%, rgba(255,255,255,.75) 0 5%, transparent 6%),
+        linear-gradient(145deg, var(--bg1), var(--bg2));
+      display: flex;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .app {
+      width: min(760px, 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .top {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 3px solid rgba(255,255,255,.9);
+      border-radius: 22px;
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      backdrop-filter: blur(8px);
+    }
+
+    .title-wrap h1 {
+      margin: 0;
+      font-size: clamp(22px, 5vw, 34px);
+      line-height: 1.05;
+    }
+
+    .title-wrap p {
+      margin: 6px 0 0;
+      font-size: clamp(13px, 3vw, 16px);
+      opacity: .78;
+    }
+
+    .badge {
+      min-width: 82px;
+      text-align: center;
+      padding: 9px 12px;
+      border-radius: 16px;
+      background: #fff3b6;
+      border: 2px solid #ffd75e;
+      font-weight: 900;
+      font-size: 17px;
+    }
+
+    .icon-btn {
+      width: 48px;
+      height: 48px;
+      border: 0;
+      border-radius: 15px;
+      background: #e9f8ff;
+      box-shadow: 0 5px 0 #b8deec;
+      font-size: 24px;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #b8deec;
+    }
+
+    .game-card {
+      position: relative;
+      width: 100%;
+      background: var(--panel);
+      border: 4px solid rgba(255,255,255,.9);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      padding: 12px;
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      border-radius: 16px;
+      background: white;
+      touch-action: none;
+    }
+
+    .message {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(255,255,255,.72);
+      backdrop-filter: blur(5px);
+      z-index: 5;
+    }
+
+    .message.show {
+      display: grid;
+      animation: pop .25s ease-out;
+    }
+
+    .message-box {
+      text-align: center;
+      background: white;
+      padding: 24px 34px;
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      border: 5px solid #ffe27a;
+    }
+
+    .message-box .big {
+      font-size: clamp(34px, 9vw, 64px);
+      margin-bottom: 8px;
+    }
+
+    .message-box strong {
+      display: block;
+      font-size: clamp(26px, 6vw, 42px);
+    }
+
+    .message-box span {
+      display: block;
+      margin-top: 7px;
+      font-size: 17px;
+    }
+
+    .tools {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .tool-btn {
+      border: 0;
+      border-radius: 17px;
+      min-height: 52px;
+      padding: 10px 14px;
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--ink);
+      cursor: pointer;
+      background: #fff;
+      box-shadow: 0 6px 0 #d6dfeb;
+    }
+
+    .tool-btn.hint {
+      background: #fff4ad;
+      box-shadow: 0 6px 0 #e6c957;
+    }
+
+    .tool-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #cbd6e4;
+    }
+
+    .controls {
+      width: 252px;
+      display: grid;
+      grid-template-columns: repeat(3, 76px);
+      grid-template-rows: repeat(2, 66px);
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 6px;
+    }
+
+    .move {
+      border: 0;
+      border-radius: 20px;
+      font-size: 31px;
+      font-weight: 900;
+      color: white;
+      background: var(--accent2);
+      box-shadow: 0 7px 0 #2d8e82;
+      cursor: pointer;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    .move:active,
+    .move.pressed {
+      transform: translateY(5px);
+      box-shadow: 0 2px 0 #2d8e82;
+    }
+
+    .up { grid-column: 2; grid-row: 1; }
+    .left { grid-column: 1; grid-row: 2; }
+    .down { grid-column: 2; grid-row: 2; }
+    .right { grid-column: 3; grid-row: 2; }
+
+    .tip {
+      text-align: center;
+      margin: 0 0 4px;
+      font-size: 14px;
+      opacity: .72;
+    }
+
+    .confetti {
+      position: fixed;
+      width: 12px;
+      height: 18px;
+      top: -30px;
+      border-radius: 3px;
+      z-index: 20;
+      pointer-events: none;
+      animation: fall 1.7s linear forwards;
+    }
+
+    @keyframes pop {
+      from { transform: scale(.92); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes fall {
+      to {
+        transform: translateY(110vh) rotate(720deg);
+        opacity: .95;
+      }
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 8px; }
+      .top { grid-template-columns: 1fr auto; }
+      .icon-btn { grid-column: 2; grid-row: 2; width: 42px; height: 42px; }
+      .badge { grid-column: 2; grid-row: 1; }
+      .title-wrap { grid-row: 1 / 3; }
+      .game-card { padding: 8px; border-radius: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <section class="top">
+      <div class="title-wrap">
+        <h1>🧭 꼬마 탐험가 미로찾기</h1>
+        <p>강아지를 뼈다귀까지 데려다주세요!</p>
+      </div>
+      <div class="badge" id="levelBadge">1단계</div>
+      <button class="icon-btn" id="soundBtn" aria-label="소리 켜기 또는 끄기">🔊</button>
+    </section>
+
+    <section class="game-card">
+      <canvas id="maze" aria-label="미로 게임 화면"></canvas>
+      <div class="message" id="message">
+        <div class="message-box">
+          <div class="big">🎉🐶🦴</div>
+          <strong>성공!</strong>
+          <span id="nextText">다음 미로로 가요!</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="tools">
+      <button class="tool-btn hint" id="hintBtn">💡 길 힌트 보기</button>
+      <button class="tool-btn" id="restartBtn">🔄 이 단계 다시</button>
+    </section>
+
+    <section class="controls" aria-label="이동 버튼">
+      <button class="move up" data-dir="up" aria-label="위로">▲</button>
+      <button class="move left" data-dir="left" aria-label="왼쪽">◀</button>
+      <button class="move down" data-dir="down" aria-label="아래로">▼</button>
+      <button class="move right" data-dir="right" aria-label="오른쪽">▶</button>
+    </section>
+
+    <p class="tip">키보드 방향키, 화면 버튼, 미로 화면 밀기로 이동할 수 있어요.</p>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById("maze");
+      const ctx = canvas.getContext("2d");
+      const levelBadge = document.getElementById("levelBadge");
+      const message = document.getElementById("message");
+      const nextText = document.getElementById("nextText");
+      const hintBtn = document.getElementById("hintBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const soundBtn = document.getElementById("soundBtn");
+
+      let level = 1;
+      let maze = [];
+      let rows = 0;
+      let cols = 0;
+      let player = { x: 1, y: 1 };
+      let goal = { x: 1, y: 1 };
+      let canvasSize = 520;
+      let tile = 20;
+      let showingHint = false;
+      let inputLocked = false;
+      let soundOn = true;
+      let audioCtx = null;
+      let touchStart = null;
+
+      const colors = {
+        wall: "#42526e",
+        path: "#ffffff",
+        floorA: "#f9fdff",
+        floorB: "#eefaff",
+        hint: "rgba(255, 214, 64, 0.55)"
+      };
+
+      function cellCountForLevel(lv) {
+        // 1단계 4x4, 이후 2단계마다 한 칸씩 증가, 최대 12x12
+        return Math.min(4 + Math.floor((lv - 1) / 2), 12);
+      }
+
+      function generateMaze(cellCount) {
+        rows = cellCount * 2 + 1;
+        cols = cellCount * 2 + 1;
+        maze = Array.from({ length: rows }, () => Array(cols).fill(1));
+
+        const stack = [{ x: 1, y: 1 }];
+        maze[1][1] = 0;
+        const directions = [
+          { dx: 0, dy: -2 },
+          { dx: 2, dy: 0 },
+          { dx: 0, dy: 2 },
+          { dx: -2, dy: 0 }
+        ];
+
+        while (stack.length) {
+          const current = stack[stack.length - 1];
+          const shuffled = [...directions].sort(() => Math.random() - 0.5);
+          let moved = false;
+
+          for (const dir of shuffled) {
+            const nx = current.x + dir.dx;
+            const ny = current.y + dir.dy;
+
+            if (
+              nx > 0 && nx < cols - 1 &&
+              ny > 0 && ny < rows - 1 &&
+              maze[ny][nx] === 1
+            ) {
+              maze[current.y + dir.dy / 2][current.x + dir.dx / 2] = 0;
+              maze[ny][nx] = 0;
+              stack.push({ x: nx, y: ny });
+              moved = true;
+              break;
+            }
+          }
+
+          if (!moved) stack.pop();
+        }
+
+        player = { x: 1, y: 1 };
+        goal = { x: cols - 2, y: rows - 2 };
+      }
+
+      function resizeCanvas() {
+        const maxByWidth = window.innerWidth - (window.innerWidth < 520 ? 32 : 70);
+        const maxByHeight = window.innerHeight * 0.56;
+        canvasSize = Math.max(270, Math.min(560, maxByWidth, maxByHeight));
+        const dpr = window.devicePixelRatio || 1;
+
+        canvas.style.width = `${canvasSize}px`;
+        canvas.style.height = `${canvasSize}px`;
+        canvas.width = Math.round(canvasSize * dpr);
+        canvas.height = Math.round(canvasSize * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        tile = canvasSize / Math.max(rows, cols);
+        draw();
+      }
+
+      function roundedRect(x, y, w, h, r, fillStyle) {
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+      }
+
+      function draw() {
+        if (!maze.length) return;
+
+        ctx.clearRect(0, 0, canvasSize, canvasSize);
+
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < cols; x++) {
+            const px = x * tile;
+            const py = y * tile;
+
+            if (maze[y][x] === 1) {
+              ctx.fillStyle = colors.wall;
+              ctx.fillRect(px, py, tile + 0.5, tile + 0.5);
+            } else {
+              ctx.fillStyle = (x + y) % 4 === 0 ? colors.floorA : colors.floorB;
+              ctx.fillRect(px, py, tile + 0.5, tile + 0.5);
+            }
+          }
+        }
+
+        if (showingHint) drawHintPath();
+
+        drawGoal();
+        drawPlayer();
+      }
+
+      function drawGoal() {
+        const cx = (goal.x + 0.5) * tile;
+        const cy = (goal.y + 0.5) * tile;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, tile * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = "#fff2a8";
+        ctx.fill();
+
+        ctx.font = `${Math.max(16, tile * 0.92)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🦴", cx, cy + tile * 0.03);
+      }
+
+      function drawPlayer() {
+        const cx = (player.x + 0.5) * tile;
+        const cy = (player.y + 0.5) * tile;
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, tile * 0.43, 0, Math.PI * 2);
+        ctx.fillStyle = "#ffd9c2";
+        ctx.fill();
+
+        ctx.font = `${Math.max(16, tile * 0.95)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🐶", cx, cy + tile * 0.03);
+      }
+
+      function shortestPath() {
+        const queue = [{ x: player.x, y: player.y }];
+        const visited = Array.from({ length: rows }, () => Array(cols).fill(false));
+        const parent = new Map();
+        visited[player.y][player.x] = true;
+
+        const dirs = [
+          { dx: 0, dy: -2 },
+          { dx: 2, dy: 0 },
+          { dx: 0, dy: 2 },
+          { dx: -2, dy: 0 }
+        ];
+
+        while (queue.length) {
+          const cur = queue.shift();
+          if (cur.x === goal.x && cur.y === goal.y) break;
+
+          for (const d of dirs) {
+            const nx = cur.x + d.dx;
+            const ny = cur.y + d.dy;
+            const wx = cur.x + d.dx / 2;
+            const wy = cur.y + d.dy / 2;
+
+            if (
+              nx > 0 && nx < cols - 1 &&
+              ny > 0 && ny < rows - 1 &&
+              !visited[ny][nx] &&
+              maze[wy][wx] === 0 &&
+              maze[ny][nx] === 0
+            ) {
+              visited[ny][nx] = true;
+              parent.set(`${nx},${ny}`, cur);
+              queue.push({ x: nx, y: ny });
+            }
+          }
+        }
+
+        const path = [];
+        let cur = { x: goal.x, y: goal.y };
+        if (!visited[cur.y][cur.x]) return path;
+
+        while (!(cur.x === player.x && cur.y === player.y)) {
+          path.push(cur);
+          const p = parent.get(`${cur.x},${cur.y}`);
+          if (!p) break;
+          path.push({ x: (cur.x + p.x) / 2, y: (cur.y + p.y) / 2 });
+          cur = p;
+        }
+        path.push({ x: player.x, y: player.y });
+        return path.reverse();
+      }
+
+      function drawHintPath() {
+        const path = shortestPath();
+        for (const p of path) {
+          const margin = tile * 0.18;
+          roundedRect(
+            p.x * tile + margin,
+            p.y * tile + margin,
+            tile - margin * 2,
+            tile - margin * 2,
+            tile * 0.22,
+            colors.hint
+          );
+        }
+      }
+
+      function move(dir) {
+        if (inputLocked) return;
+
+        const moves = {
+          up: { dx: 0, dy: -2 },
+          right: { dx: 2, dy: 0 },
+          down: { dx: 0, dy: 2 },
+          left: { dx: -2, dy: 0 }
+        };
+
+        const d = moves[dir];
+        if (!d) return;
+
+        const wallX = player.x + d.dx / 2;
+        const wallY = player.y + d.dy / 2;
+        const nextX = player.x + d.dx;
+        const nextY = player.y + d.dy;
+
+        if (
+          nextX >= 0 && nextX < cols &&
+          nextY >= 0 && nextY < rows &&
+          maze[wallY][wallX] === 0 &&
+          maze[nextY][nextX] === 0
+        ) {
+          player.x = nextX;
+          player.y = nextY;
+          showingHint = false;
+          playTone(420, 0.05);
+          draw();
+
+          if (player.x === goal.x && player.y === goal.y) {
+            win();
+          }
+        } else {
+          playTone(170, 0.05);
+          shakeCanvas();
+        }
+      }
+
+      function shakeCanvas() {
+        canvas.animate(
+          [
+            { transform: "translateX(0)" },
+            { transform: "translateX(-5px)" },
+            { transform: "translateX(5px)" },
+            { transform: "translateX(0)" }
+          ],
+          { duration: 180 }
+        );
+      }
+
+      function win() {
+        inputLocked = true;
+        playWinSound();
+        launchConfetti();
+        nextText.textContent = `${level + 1}단계 미로를 준비할게요!`;
+        message.classList.add("show");
+
+        setTimeout(() => {
+          level += 1;
+          startLevel();
+          message.classList.remove("show");
+          inputLocked = false;
+        }, 1350);
+      }
+
+      function startLevel() {
+        levelBadge.textContent = `${level}단계`;
+        generateMaze(cellCountForLevel(level));
+        showingHint = false;
+        resizeCanvas();
+      }
+
+      function playTone(freq, duration) {
+        if (!soundOn) return;
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {
+          // 소리 기능을 지원하지 않는 브라우저에서는 조용히 진행
+        }
+      }
+
+      function playWinSound() {
+        if (!soundOn) return;
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => playTone(f, 0.18), i * 110);
+        });
+      }
+
+      function launchConfetti() {
+        const palette = ["#ff6b6b", "#ffd93d", "#6bcb77", "#4d96ff", "#b983ff", "#ff8fab"];
+        for (let i = 0; i < 42; i++) {
+          const piece = document.createElement("div");
+          piece.className = "confetti";
+          piece.style.left = `${Math.random() * 100}vw`;
+          piece.style.background = palette[Math.floor(Math.random() * palette.length)];
+          piece.style.animationDelay = `${Math.random() * 0.35}s`;
+          piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+          document.body.appendChild(piece);
+          setTimeout(() => piece.remove(), 2200);
+        }
+      }
+
+      document.addEventListener("keydown", (event) => {
+        const keyMap = {
+          ArrowUp: "up",
+          ArrowRight: "right",
+          ArrowDown: "down",
+          ArrowLeft: "left",
+          w: "up",
+          d: "right",
+          s: "down",
+          a: "left"
+        };
+
+        const dir = keyMap[event.key];
+        if (dir) {
+          event.preventDefault();
+          move(dir);
+        }
+      });
+
+      document.querySelectorAll(".move").forEach((button) => {
+        const press = () => {
+          button.classList.add("pressed");
+          move(button.dataset.dir);
+        };
+
+        button.addEventListener("pointerdown", press);
+        button.addEventListener("pointerup", () => button.classList.remove("pressed"));
+        button.addEventListener("pointerleave", () => button.classList.remove("pressed"));
+        button.addEventListener("pointercancel", () => button.classList.remove("pressed"));
+      });
+
+      hintBtn.addEventListener("click", () => {
+        if (inputLocked) return;
+        showingHint = true;
+        draw();
+        playTone(700, 0.09);
+
+        setTimeout(() => {
+          showingHint = false;
+          draw();
+        }, 2200);
+      });
+
+      restartBtn.addEventListener("click", () => {
+        if (inputLocked) return;
+        startLevel();
+        playTone(330, 0.08);
+      });
+
+      soundBtn.addEventListener("click", () => {
+        soundOn = !soundOn;
+        soundBtn.textContent = soundOn ? "🔊" : "🔇";
+        if (soundOn) playTone(600, 0.08);
+      });
+
+      let lastDragMoveAt = 0;
+      const dragThreshold = 26;
+      const dragCooldown = 90;
+
+      canvas.addEventListener("pointerdown", (e) => {
+        touchStart = { x: e.clientX, y: e.clientY };
+        lastDragMoveAt = 0;
+        canvas.setPointerCapture?.(e.pointerId);
+      });
+
+      canvas.addEventListener("pointermove", (e) => {
+        if (!touchStart || inputLocked) return;
+
+        const dx = e.clientX - touchStart.x;
+        const dy = e.clientY - touchStart.y;
+        const now = performance.now();
+
+        if (
+          Math.max(Math.abs(dx), Math.abs(dy)) < dragThreshold ||
+          now - lastDragMoveAt < dragCooldown
+        ) return;
+
+        let dir;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          dir = dx > 0 ? "right" : "left";
+        } else {
+          dir = dy > 0 ? "down" : "up";
+        }
+
+        move(dir);
+        lastDragMoveAt = now;
+        touchStart = { x: e.clientX, y: e.clientY };
+      });
+
+      canvas.addEventListener("pointerup", (e) => {
+        touchStart = null;
+        canvas.releasePointerCapture?.(e.pointerId);
+      });
+
+      canvas.addEventListener("pointercancel", () => {
+        touchStart = null;
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+
+      startLevel();
+    })();
+  </script>
+</body>
+</html>
